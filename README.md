@@ -22,7 +22,7 @@ This is not a weekend project. LiftSync has been in continuous development for w
 |---|---|
 | Active development | **13+ months** of continuous commits (and counting) |
 | Commits | **750+** |
-| Backend codebase | **310+ Java classes**, ~22,000 lines |
+| Backend codebase | **310+ Java classes** |
 | REST API surface | **130+ endpoints** across 14 controllers |
 | Data layer | 27 Spring Data repositories · ~30 JPA entities |
 | Schema evolution | **24 versioned Flyway migrations** |
