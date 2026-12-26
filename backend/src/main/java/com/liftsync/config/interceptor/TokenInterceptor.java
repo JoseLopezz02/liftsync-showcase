@@ -2,11 +2,11 @@ package com.liftsync.config.interceptor;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.lang.NonNull;
+import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
-import com.liftsync.dto.response.auth.AuthUserProjection;
+import com.liftsync.dto.response.auth.AuthUserProjectionDTO;
 import com.liftsync.service.auth.TokenService;
 import com.liftsync.service.user.UserService;
 
@@ -25,7 +25,9 @@ public class TokenInterceptor implements HandlerInterceptor {
     }
 
     @Override
-    public boolean preHandle(HttpServletRequest request, @NonNull HttpServletResponse response, @NonNull Object handler) throws Exception {
+    public boolean preHandle(HttpServletRequest request,
+                             @NonNull HttpServletResponse response,
+                             @NonNull Object handler) throws Exception {
         if (request.getMethod().equals("OPTIONS")) {
             return true; // Allow preflight requests
         }
@@ -40,7 +42,7 @@ public class TokenInterceptor implements HandlerInterceptor {
 
         try {
             Long id = tokenService.verifyAndGetIdFromToken(token);
-            AuthUserProjection user = userService.findAuthUserById(id);
+            AuthUserProjectionDTO user = userService.findAuthUserById(id);
 
             request.setAttribute("userId", id);                    // internal Long id (for services)
             request.setAttribute("userPublicId", user.publicId()); // String publicId (for URL ownership checks)

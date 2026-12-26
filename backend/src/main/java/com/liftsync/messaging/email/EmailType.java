@@ -16,9 +16,17 @@ public enum EmailType {
     VERIFICATION_CODE(
             Set.of("code"), "email/verification-code", "mail.verificationCode.subject", null),
     PASSWORD_RECOVERY(
-            Set.of("recoveryLink"), "email/password-recovery", "mail.passwordRecovery.subject", null),
+            Set.of("recoveryLink", "code"), "email/password-recovery", "mail.passwordRecovery.subject", null),
     COACH_INVITE(
-            Set.of("coachName", "inviteLink", "token"), "email/coach-invite", "mail.coachInvite.subject", "coachName");
+            Set.of("coachName", "inviteLink", "token"), "email/coach-invite", "mail.coachInvite.subject", "coachName"),
+    DEACTIVATE_ACCOUNT(
+            Set.of("fullName", "role", "deletionDate", "reactivationLink"), "email/account-deletion-scheduled",
+            "mail.accountDeletionScheduled.subject", "fullName"),
+    DELETE_ACCOUNT(
+            Set.of("fullName", "role"), "email/account-deleted", "mail.accountDeleted.subject", "fullName"),
+    REPORT_RECEIVED(
+            Set.of("reportId", "reason", "context", "reporter", "reported", "reportedId", "details", "transcript"),
+            "email/report-received", "mail.reportReceived.subject", "reported");
 
 
     private final Set<String> requiredVariables;

@@ -3,7 +3,7 @@ package com.liftsync.config;
 import com.liftsync.util.query.QueryUtil;
 import org.hibernate.cfg.AvailableSettings;
 import org.hibernate.resource.jdbc.spi.StatementInspector;
-import org.springframework.boot.autoconfigure.orm.jpa.HibernatePropertiesCustomizer;
+import org.springframework.boot.hibernate.autoconfigure.HibernatePropertiesCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -28,9 +28,8 @@ public class DebugConfigurer {
 
     @PostConstruct
     void wireDebugFlag() {
-        boolean development = environmentUtil.isDevelopment();
-        Debug.setEnabled(development);
-        QueryUtil.setEnabled(development);
+        Debug.setEnabled(environmentUtil.isDevelopment());
+        QueryUtil.setEnabled(environmentUtil.isDevelopment());
     }
 
     @Bean

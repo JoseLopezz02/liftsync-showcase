@@ -1,10 +1,9 @@
 package com.liftsync.config.rabbitmq;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.json.JsonMapper;
+import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -15,15 +14,32 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class RabbitMQConfig {
 
+    /**
+     * Packages whose payloads the listeners are allowed to deserialize.
+     *
+     * <p>Spring AMQP 4 stopped trusting every package by default (it now ships with only
+     * {@code java.util} and {@code java.lang}), so the message payloads have to be declared or every
+     * consumer fails with {@code IllegalArgumentException} and the message ends up in the DLQ. These are the consumers
+     * or packages under the project that consume RabbitMQ
+     */
+    private static final String[] TRUSTED_PAYLOAD_PACKAGES = {
+            "com.liftsync.messaging.email",
+            "com.liftsync.messaging.video"
+    };
+
     @Bean
-    public Jackson2JsonMessageConverter jackson2JsonMessageConverter() {
-        ObjectMapper objectMapper = new ObjectMapper();
+    public JacksonJsonMessageConverter jacksonJsonMessageConverter() {
 
-        // Email payloads may carry java.time values
-        objectMapper.registerModule(new JavaTimeModule());
-        objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-        objectMapper.configure(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, false);
 
-        return new Jackson2JsonMessageConverter(objectMapper);
+        JsonMapper jsonMapper = JsonMapper.builder()
+                //Take in mind futures emails with dates
+                .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                .build();
+
+        JacksonJsonMessageConverter converter = new JacksonJsonMessageConverter(jsonMapper);
+        converter.getJavaTypeMapper().addTrustedPackages(TRUSTED_PAYLOAD_PACKAGES);
+
+        return converter;
     }
 }

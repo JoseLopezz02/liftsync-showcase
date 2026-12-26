@@ -2,5 +2,5 @@ package com.liftsync.dto.response.common;
 
 import java.util.List;
 
-public record MessageListResponse(List<String> message) {
+public record MessageListDTO(List<String> message) {
 }

@@ -25,12 +25,8 @@ public class QueryUtil {
 
     private static final StackWalker WALKER = StackWalker.getInstance();
 
-    /** Wired by {@code DebugConfigurer} from {@code EnvironmentUtil} — true only in development. */
+    // Wired by DebugConfigurer exactly like Debug: on in development, off everywhere else.
     private static volatile boolean enabled = false;
-
-    public static void setEnabled(boolean value) {
-        enabled = value;
-    }
 
     /**
      * Trace active on the current thread, or {@code null} when not tracing. Per-thread on purpose:
@@ -39,6 +35,9 @@ public class QueryUtil {
      */
     private static final ThreadLocal<QueryTrace> TRACE = new ThreadLocal<>();
 
+    public static void setEnabled(boolean value) {
+        enabled = value;
+    }
 
 
     /**
@@ -79,7 +78,7 @@ public class QueryUtil {
      * @return the number of statements executed while tracing (0 if no trace was running)
      */
     public static int stop() {
-        QueryTrace trace = TRACE.get();
+        QueryTrace trace = stopTrace();
         if (trace == null) {
             if (enabled) {
                 System.err.println("[Debug.stop] no active trace on this thread — call Debug.start() first");
@@ -87,9 +86,20 @@ public class QueryUtil {
             return 0;
         }
 
-        TRACE.remove();
         System.out.println(report(trace));
         return trace.total;
+    }
+
+    /** Ends the trace on this thread and hands it back without printing; {@code null} if none was running. */
+    public static QueryTrace stopTrace() {
+        QueryTrace trace = TRACE.get();
+        if (trace == null) {
+            return null;
+        }
+
+        TRACE.remove();
+        trace.stoppedAtNanos = System.nanoTime();
+        return trace;
     }
 
     /** Statements recorded so far without stopping the trace. */
@@ -137,6 +147,7 @@ public class QueryUtil {
         return WALKER.walk(frames -> frames
                 .filter(frame -> frame.getClassName().startsWith(APP_PACKAGE))
                 .filter(frame -> !frame.getClassName().startsWith(Debug.class.getName()))
+                .filter(frame -> !frame.getClassName().equals(QueryUtil.class.getName()))
                 .filter(frame -> !frame.getClassName().contains("DebugConfigurer"))
                 .map(frame -> {
                     String className = frame.getClassName();
@@ -153,8 +164,9 @@ public class QueryUtil {
                 .orElse(null));
     }
 
-    private static String report(QueryTrace trace) {
-        double elapsedMs = (System.nanoTime() - trace.startedAtNanos) / 1_000_000d;
+    public static String report(QueryTrace trace) {
+        long endNanos = trace.stoppedAtNanos > 0 ? trace.stoppedAtNanos : System.nanoTime();
+        double elapsedMs = (endNanos - trace.startedAtNanos) / 1_000_000d;
         String divider = "═".repeat(REPORT_WIDTH);
 
         StringBuilder sb = new StringBuilder("\n").append(divider).append("\n");

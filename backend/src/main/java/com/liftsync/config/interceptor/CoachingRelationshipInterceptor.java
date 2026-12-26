@@ -1,8 +1,9 @@
 package com.liftsync.config.interceptor;
 
+import org.jspecify.annotations.NonNull;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.lang.NonNull;
+
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -10,27 +11,28 @@ import org.springframework.web.servlet.HandlerMapping;
 
 import com.liftsync.config.i18n.MessageResolver;
 import com.liftsync.model.user.User;
-import com.liftsync.model.Enum.Role;
-import com.liftsync.service.user.CoachService;
+import com.liftsync.model.user.Role;
+import com.liftsync.service.user.CoachingRelationshipService;
 import com.liftsync.service.user.UserService;
-import com.liftsync.validation.RequireCoachingRelationship;
+import com.liftsync.validation.annotation.RequireCoachingRelationship;
 
 import java.util.Map;
 import com.liftsync.exception.BadRequestException;
 import com.liftsync.exception.ForbiddenException;
+import com.liftsync.exception.NotFoundException;
 import com.liftsync.exception.UnauthorizedException;
 
 @Component
 public class CoachingRelationshipInterceptor implements HandlerInterceptor {
 
-    private final CoachService coachService;
+    private final CoachingRelationshipService coachingRelationshipService;
     private final UserService userService;
     private final MessageResolver messageResolver;
 
-    public CoachingRelationshipInterceptor(CoachService coachService,
+    public CoachingRelationshipInterceptor(CoachingRelationshipService coachingRelationshipService,
                                            UserService userService,
                                            MessageResolver messageResolver) {
-        this.coachService = coachService;
+        this.coachingRelationshipService = coachingRelationshipService;
         this.userService = userService;
         this.messageResolver = messageResolver;
     }
@@ -78,14 +80,14 @@ public class CoachingRelationshipInterceptor implements HandlerInterceptor {
             throw new BadRequestException(msg);
         }
 
+
         User athlete = userService.findUserByPublicId(athletePublicId);
         if (athlete == null) {
-            String msg = messageResolver.getMessage("invalid.path.variable");
-            throw new BadRequestException(msg);
+            throw new NotFoundException(messageResolver.getMessage("error.user.notfound"));
         }
 
         // Verify coaching relationship is accepted (caller is the coach via JWT)
-        boolean accepted = coachService.existsRelationCoachingAccepted(currentUserId, athlete.getId());
+        boolean accepted = coachingRelationshipService.existsRelationCoachingAccepted(currentUserId, athlete.getId());
         if (!accepted) {
             String msg = messageResolver.getMessage("no.coach.of.athlete");
             throw new ForbiddenException(msg);

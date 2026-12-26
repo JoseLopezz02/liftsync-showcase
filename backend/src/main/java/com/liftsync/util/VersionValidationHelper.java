@@ -1,7 +1,6 @@
 package com.liftsync.util;
 
 import com.liftsync.config.i18n.MessageResolver;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import com.liftsync.exception.BadRequestException;
 import com.liftsync.exception.ConflictException;

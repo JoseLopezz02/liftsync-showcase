@@ -1,3 +1,4 @@
+# Production workflow, adapted for publication.
 name: Deploy Backend
 
 on:
@@ -7,20 +8,51 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
 
+    services:
+      # A real MySQL for the test run, the same version as production
+      mysql:
+        image: mysql:8.4.7
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: liftsync_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
 
     - name: Set up JDK
-      uses: actions/setup-java@v4
+      uses: actions/setup-java@v6
       with:
         java-version: '21'
         distribution: 'temurin'
         cache: 'maven'
 
+    - name: Running Tests
+      working-directory: ./Liftsync-backend
+      env:
+        # A shared runner with MySQL on the same VM is slower than a dev machine; scales every
+        # EndpointPerformanceTest objective and ceiling. Revisit once a few runs show the real ratio.
+        PERF_THRESHOLD_MULTIPLIER: "2.0"
+      run: ./mvnw -B test
+
+    - name: Upload performance report
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: performance-report
+        path: Liftsync-backend/target/performance-report.md
+        if-no-files-found: ignore
+
     - name: Build JAR
       working-directory: ./Liftsync-backend
-      run: mvn -B package -DskipTests
+      run: ./mvnw -B package -DskipTests
 
     - name: Setup SSH Key
       run: |
@@ -40,6 +72,12 @@ jobs:
         scp -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no \
           deploy/docker-compose.yml \
           ${{ secrets.VPS_USER }}@${{ secrets.VPS_IP }}:/var/www/liftsync/docker-compose.yml
+
+    - name: Upload Dockerfile to VPS
+      run: |
+        scp -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no \
+          deploy/Dockerfile \
+          ${{ secrets.VPS_USER }}@${{ secrets.VPS_IP }}:/var/www/liftsync/Dockerfile
 
     - name: Inject .env from GitHub Secrets
       uses: appleboy/ssh-action@v1.2.0
@@ -64,6 +102,9 @@ jobs:
           echo "MICROSOFT_CLIENT_SECRET=${{ secrets.MICROSOFT_CLIENT_SECRET }}" >> /var/www/liftsync/.env
           echo "MICROSOFT_CLIENT_ID=${{ secrets.MICROSOFT_CLIENT_ID }}" >> /var/www/liftsync/.env
 
+          echo "APPLE_KEY_ID=${{ secrets.APPLE_KEY_ID }}" >> /var/www/liftsync/.env
+          echo "APPLE_PRIVATE_KEY=$(printf '%s' '${{ secrets.APPLE_PRIVATE_KEY }}' | tr -d '\r\n')" >> /var/www/liftsync/.env
+
           echo "AWS_ACCESS_KEY_ID=${{ secrets.AWS_ACCESS_KEY_ID }}" >> /var/www/liftsync/.env
           echo "AWS_SECRET_ACCESS_KEY=${{ secrets.AWS_SECRET_ACCESS_KEY }}" >> /var/www/liftsync/.env
           echo "AWS_REGION=${{ secrets.AWS_REGION }}" >> /var/www/liftsync/.env
@@ -73,6 +114,8 @@ jobs:
 
           echo "SPRING_RABBITMQ_USERNAME=${{ secrets.SPRING_RABBITMQ_USERNAME }}" >> /var/www/liftsync/.env
           echo "SPRING_RABBITMQ_PASSWORD=${{ secrets.SPRING_RABBITMQ_PASSWORD }}" >> /var/www/liftsync/.env
+
+          printf "FIREBASE_SERVICE_MOBILE_ACCOUNT='%s'\n" "$(printf '%s' '${{ secrets.FIREBASE_SERVICE_MOBILE_ACCOUNT }}' | tr -d '\r\n')" >> /var/www/liftsync/.env
 
     - name: Restart backend using Docker Compose
       uses: appleboy/ssh-action@v1.2.0

@@ -1,5 +1,7 @@
 package com.liftsync;
 
+import com.liftsync.config.interceptor.MobileVersionInterceptor;
+import com.liftsync.config.interceptor.ratelimit.RateLimiterInterceptor;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
@@ -20,21 +22,28 @@ public class LiftSyncBackendApplication implements WebMvcConfigurer {
     private final TokenInterceptor tokenInterceptor;
     private final UserOwnershipInterceptor userOwnershipInterceptor;
     private final CoachingRelationshipInterceptor coachingRelationshipInterceptor;
+    private final MobileVersionInterceptor mobileVersionInterceptor;
+    private final RateLimiterInterceptor rateLimiterInterceptor;
 
     public LiftSyncBackendApplication(
             TokenInterceptor tokenInterceptor,
             UserOwnershipInterceptor userOwnershipInterceptor,
-            CoachingRelationshipInterceptor coachingRelationshipInterceptor) {
+            CoachingRelationshipInterceptor coachingRelationshipInterceptor,
+            MobileVersionInterceptor mobileVersionInterceptor,
+            RateLimiterInterceptor rateLimiterInterceptor) {
 
         this.tokenInterceptor = tokenInterceptor;
         this.userOwnershipInterceptor = userOwnershipInterceptor;
         this.coachingRelationshipInterceptor = coachingRelationshipInterceptor;
+        this.mobileVersionInterceptor = mobileVersionInterceptor;
+        this.rateLimiterInterceptor = rateLimiterInterceptor;
     }
 
     @Bean
     public LocaleChangeInterceptor localeChangeInterceptor() {
         LocaleChangeInterceptor interceptor = new LocaleChangeInterceptor();
-        interceptor.setParamName("lang"); // e.g. ?lang=es
+        interceptor.setParamName("lang"); // ej: ?lang=es
+        interceptor.setIgnoreInvalidLocale(true);
         return interceptor;
     }
 
@@ -56,6 +65,11 @@ public class LiftSyncBackendApplication implements WebMvcConfigurer {
 
         // Handled by @RequireCoachingRelationship annotation
         registry.addInterceptor(coachingRelationshipInterceptor);
+
+        //Read all path to see if any users need to force an update
+        registry.addInterceptor(mobileVersionInterceptor);
+
+        registry.addInterceptor(rateLimiterInterceptor);
 
     }
 }

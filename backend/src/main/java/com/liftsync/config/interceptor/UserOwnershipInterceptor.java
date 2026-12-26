@@ -2,19 +2,19 @@ package com.liftsync.config.interceptor;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+
 import org.springframework.http.server.PathContainer;
-import org.springframework.lang.NonNull;
+import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.util.pattern.PathPattern;
 import org.springframework.web.util.pattern.PathPatternParser;
 
 import com.liftsync.config.i18n.MessageResolver;
-import com.liftsync.model.Enum.Role;
+import com.liftsync.model.user.Role;
 
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import com.liftsync.exception.ForbiddenException;
 import com.liftsync.exception.UnauthorizedException;
@@ -43,13 +43,24 @@ public class UserOwnershipInterceptor implements HandlerInterceptor {
             new Rule("/api/coaches/pending", null,
                     EnumSet.of(Role.COACH_PENDING), false),
 
+            // --- Coach personal info: a pending coach completes their coach profile while the
+            //     application is under review, so both coach roles may read and update it. It
+            //     must sit above the coach-only /api/coaches/** fallback. ---
+            new Rule("/api/coaches/personal-info", null,
+                    EnumSet.of(Role.COACH, Role.COACH_PENDING), false),
+
+
+            //Food tracker rules allow only the athlete to accede to this resources.
+            new Rule("/api/athletes/food-logs/**", null, EnumSet.of(Role.ATHLETE), false),
+            new Rule("/api/athletes/food-favourites/**", null, EnumSet.of(Role.ATHLETE), false),
+
             // --- Athlete personal info: athlete owns it; coach can read it (relationship
             //     check is handled by @RequireCoachingRelationship on the handler). This is
             //     the only athlete resource that still carries the athlete publicId in the
             //     path, because a coach reads it by the athlete's id. ---
-            new Rule("/api/athletes/{athleteId:" + UUID_RX + "}/personalInfo", "athleteId",
+            new Rule("/api/athletes/{athleteId:" + UUID_RX + "}/personal-info", "athleteId",
                     EnumSet.of(Role.ATHLETE), true),
-            new Rule("/api/athletes/{athleteId:" + UUID_RX + "}/personalInfo", "athleteId",
+            new Rule("/api/athletes/{athleteId:" + UUID_RX + "}/personal-info", "athleteId",
                     EnumSet.of(Role.COACH), false),
 
             // --- Any other athlete/admin resource that still carries a publicId in the
@@ -87,10 +98,13 @@ public class UserOwnershipInterceptor implements HandlerInterceptor {
 
         String pathRequest = req.getRequestURI();
 
-        boolean matchedAnyPattern = false;
-        boolean matchedAllowedRole = false;
+        // The first pattern that matches decides, together with the rules that repeat it: a broader
+        // fallback further down never lets in a role the specific rule left out.
+        String matchedPattern = null;
 
         for (Rule rule : rules) {
+
+            if (matchedPattern != null && !matchedPattern.equals(rule.pattern())) continue;
 
             PathPattern pattern = parser.parse(rule.pattern());
             PathPattern.PathMatchInfo match = pattern.matchAndExtract(PathContainer.parsePath(pathRequest));
@@ -98,41 +112,25 @@ public class UserOwnershipInterceptor implements HandlerInterceptor {
             if (match == null)
                 continue;
 
-            matchedAnyPattern = true;
+            matchedPattern = rule.pattern();
 
-            //If current rule not matches try next one
             if (!rule.allowedRoles().contains(currentRole)) continue;
 
-            matchedAllowedRole = true;
-
-            Map<String, String> vars = match.getUriVariables();
-            String idStr = vars.get(rule.idVar());
-
-
-            if (rule.requireOwnership()) {
-                if (idStr == null) continue; // not a self-id rule for this path; try next
-
-                // Path captures are constrained to the UUID shape, so idStr is a publicId.
-                if (!currentPublicId.equals(idStr)) {
-                    throw new ForbiddenException("You are not authorized to access this user data!");
-                }
-
+            // Path captures are constrained to the UUID shape, so the id is a publicId.
+            if (rule.requireOwnership() && !currentPublicId.equals(match.getUriVariables().get(rule.idVar()))) {
+                throw new ForbiddenException("You are not authorized to access this user data!");
             }
 
-            return true; // rule matched and passed
+            return true;
         }
 
-        // If some rule matched the path but none allowed the role, forbid.
-        if (matchedAnyPattern && !matchedAllowedRole) {
-
+        if (matchedPattern != null) {
             throw new ForbiddenException("Role '" + currentRole + "' is not allowed for this resource");
-
         }
 
         // No rule matched -> valid user on the request
         return true;
     }
 
-    private record Rule(String pattern, String idVar, Set<Role> allowedRoles, boolean requireOwnership) {
-    }
+    private record Rule(String pattern, String idVar, Set<Role> allowedRoles, boolean requireOwnership) {}
 }

@@ -2,9 +2,9 @@ package com.liftsync.messaging.email;
 
 import com.liftsync.config.rabbitmq.properties.EmailMessagingProperties;
 import com.liftsync.exception.EmailMessageValidationException;
+import com.liftsync.model.log.LogReason;
 import com.liftsync.service.email.EmailService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.liftsync.service.log.SystemLogService;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
@@ -13,23 +13,25 @@ import org.springframework.stereotype.Component;
 @Component
 public class EmailListener {
 
-    private static final Logger logger = LoggerFactory.getLogger(EmailListener.class);
-
     private final EmailMessageDispatcher emailMessageDispatcher;
     private final EmailPublisher emailPublisher;
     private final EmailMessagingProperties emailMessagingProperties;
     private final EmailService emailService;
+    private final SystemLogService systemLogService;
 
     public EmailListener(
             EmailMessageDispatcher emailMessageDispatcher,
             EmailPublisher emailPublisher,
             EmailMessagingProperties emailMessagingProperties,
-            EmailService emailService
+            EmailService emailService,
+            SystemLogService systemLogService
     ) {
         this.emailMessageDispatcher = emailMessageDispatcher;
         this.emailPublisher = emailPublisher;
+
         this.emailMessagingProperties = emailMessagingProperties;
         this.emailService = emailService;
+        this.systemLogService = systemLogService;
     }
 
     @RabbitListener(queues = "${app.messaging.email.queue}")
@@ -41,10 +43,15 @@ public class EmailListener {
 
         } catch (EmailMessageValidationException ex) {
 
-            logger.error("Rejecting invalid email message type={} to={} reason={}",
+            systemLogService.error(
+                    LogReason.QUEUE_EMAIL,
+                    EmailListener.class,
+                    "Rejecting invalid email message type={} to={} reason={}",
                     emailMessage != null ? emailMessage.type() : null,
                     emailMessage != null ? emailMessage.to() : null,
-                    ex.getMessage());
+                    ex.getMessage(),
+                    ex
+            );
 
             if (emailMessage != null) {
                 emailPublisher.publishToDeadLetter(emailMessage, ex.getMessage());
@@ -63,7 +70,9 @@ public class EmailListener {
         int currentRetryCount = getRetryCount(message);
         int nextRetryCount = currentRetryCount + 1;
 
-        logger.warn(
+        systemLogService.warn(
+                LogReason.QUEUE_EMAIL,
+                EmailListener.class,
                 "Email processing failed type={} to={} retry={}/{} reason={}",
                 emailMessage != null ? emailMessage.type() : null,
                 emailMessage != null ? emailMessage.to() : null,

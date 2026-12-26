@@ -9,19 +9,20 @@ jobs:
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v3
+      uses: actions/checkout@v7
 
     - name: Set up Node
-      uses: actions/setup-node@v3
+      uses: actions/setup-node@v7
       with:
-        node-version: 18
+        node-version: 24
 
+    # Install the whole npm workspace from the repo root so @lingui/cli and all
+    # workspace sources are available; deps hoist to the root node_modules.
     - name: Install dependencies
-      working-directory: ./Liftsync-frontend
       run: npm ci
 
+    # The root lingui.config.js writes the core, web and mobile catalogs in one run.
     - name: Extract and compile translations
-      working-directory: ./Liftsync-frontend
       run: |
         npm run translations:extract
         npm run translations:compile
@@ -37,7 +38,7 @@ jobs:
       run: npm run build
 
     - name: Clean old frontend
-      uses: appleboy/ssh-action@v0.1.6
+      uses: appleboy/ssh-action@v1.2.0
       with:
         host: ${{ secrets.VPS_IP }}
         username: ${{ secrets.VPS_USER }}

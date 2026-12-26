@@ -2,31 +2,43 @@ package com.liftsync.config;
 
 import com.liftsync.config.i18n.MessageResolver;
 import org.apache.catalina.connector.ClientAbortException;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import jakarta.persistence.EntityNotFoundException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
-import com.liftsync.dto.response.common.ErrorResponse;
-import com.liftsync.dto.response.common.MessageListResponse;
-import com.liftsync.dto.response.common.ValidationErrorsResponse;
+import com.liftsync.dto.response.common.ErrorDTO;
+import com.liftsync.dto.response.common.MessageListDTO;
+import com.liftsync.dto.response.common.ValidationErrorsDTO;
 import com.liftsync.exception.*;
+import com.liftsync.model.log.LogReason;
+import com.liftsync.service.log.SystemLogService;
 
 @RestControllerAdvice
-public class GlobalExceptionHandler {
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     private final MessageResolver messageResolver;
+    private final SystemLogService systemLogService;
 
-    public GlobalExceptionHandler(MessageResolver messageResolver) {
+    public GlobalExceptionHandler(MessageResolver messageResolver, SystemLogService systemLogService) {
         this.messageResolver = messageResolver;
+        this.systemLogService = systemLogService;
     }
 
     /**
@@ -36,20 +48,20 @@ public class GlobalExceptionHandler {
      * mapped here instead of needing one handler each.
      */
     @ExceptionHandler(ApiException.class)
-    public ResponseEntity<ErrorResponse> handleApiException(ApiException ex) {
+    public ResponseEntity<ErrorDTO> handleApiException(ApiException ex) {
         return buildError(ex.getStatus(), ex.getMessage());
     }
 
     @ExceptionHandler(MessageListException.class)
-    public ResponseEntity<MessageListResponse> handleMessageList(MessageListException ex) {
+    public ResponseEntity<MessageListDTO> handleMessageList(MessageListException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new MessageListResponse(ex.messages()));
+                .body(new MessageListDTO(ex.messages()));
     }
 
     @ExceptionHandler(ValidationErrorsException.class)
-    public ResponseEntity<ValidationErrorsResponse> handleValidationErrors(ValidationErrorsException ex) {
+    public ResponseEntity<ValidationErrorsDTO> handleValidationErrors(ValidationErrorsException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new ValidationErrorsResponse(ex.errors()));
+                .body(new ValidationErrorsDTO(ex.errors()));
     }
 
     /**
@@ -57,7 +69,7 @@ public class GlobalExceptionHandler {
      * (application code now throws {@link ApiException} subclasses instead).
      */
     @ExceptionHandler(ResponseStatusException.class)
-    public ResponseEntity<ErrorResponse> handleResponseStatus(ResponseStatusException ex) {
+    public ResponseEntity<ErrorDTO> handleResponseStatus(ResponseStatusException ex) {
         String message = ex.getReason() != null ? ex.getReason() : "Request failed";
         return buildError(ex.getStatusCode(), message);
     }
@@ -65,33 +77,79 @@ public class GlobalExceptionHandler {
     /**
      * Safety net for JPA {@link EntityNotFoundException}s (e.g. raised by lazy loading
      * or {@code getReference}). Application code should prefer {@link NotFoundException},
-     * but this guarantees a 404 instead of falling through to the generic 500 catch-all.
+     * but this guarantees a 404 instead of falling through to the generically 500 catch-all.
      */
     @ExceptionHandler(EntityNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleEntityNotFound(EntityNotFoundException ex) {
+    public ResponseEntity<ErrorDTO> handleEntityNotFound(EntityNotFoundException ex) {
         return buildError(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
+    @Override
+    protected @Nullable ResponseEntity<Object> handleExceptionInternal(
+            @NonNull Exception ex,
+            @Nullable Object body,
+            @NonNull HttpHeaders headers,
+            @NonNull HttpStatusCode status,
+            @NonNull WebRequest request) {
+
+        ErrorDTO error = status.is5xxServerError()
+                ? unexpectedError(ex)
+                : new ErrorDTO(requestErrorMessage(ex, status));
+
+        HttpHeaders responseHeaders = HttpHeaders.copyOf(headers);
+        // Keep the JSON envelope even if content negotiation is what failed.
+        responseHeaders.setContentType(MediaType.APPLICATION_JSON);
+        return super.handleExceptionInternal(ex, error, responseHeaders, status, request);
+    }
+
+    private String requestErrorMessage(Exception ex, HttpStatusCode status) {
+        if (ex instanceof MissingServletRequestParameterException missing) {
+            return messageResolver.getMessage("error.parameter.missing", missing.getParameterName());
+        }
+        if (ex instanceof HttpMessageNotReadableException) {
+            return messageResolver.getMessage("error.request.body.invalid");
+        }
+
+        return messageResolver.getMessage(switch (HttpStatus.resolve(status.value())) {
+            case NOT_FOUND -> "error.request.resource.notfound";
+            case METHOD_NOT_ALLOWED -> "error.request.method.unsupported";
+            case NOT_ACCEPTABLE -> "error.request.format.unsupported";
+            case CONTENT_TOO_LARGE -> "error.request.upload.toolarge";
+            case UNSUPPORTED_MEDIA_TYPE -> "error.request.type.unsupported";
+            case null, default -> "error.request.invalid";
+        });
+    }
+
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
-    public ResponseEntity<ErrorResponse> handleOptimisticLocking(ObjectOptimisticLockingFailureException ex) {
+    public ResponseEntity<ErrorDTO> handleOptimisticLocking(ObjectOptimisticLockingFailureException ex) {
         String message = messageResolver.getMessage("error.optimistic.lock");
         return buildError(HttpStatus.CONFLICT, message);
     }
 
+    /**
+     * Everything that reaches here became a 500 the client cannot explain, so the
+     * stack trace is stored rather than only printed. The request transaction has
+     * already rolled back by now - the log row lands on its own one.
+     */
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ErrorResponse> handleUnexpected(Exception ex) {
-        log.error("Unhandled exception", ex);
-        return buildError(HttpStatus.INTERNAL_SERVER_ERROR, messageResolver.getMessage("error.internal"));
+    public ResponseEntity<ErrorDTO> handleUnexpected(Exception ex) {
+        return ResponseEntity.internalServerError().body(unexpectedError(ex));
     }
 
-    private ResponseEntity<ErrorResponse> buildError(HttpStatusCode status, String message) {
+    private ErrorDTO unexpectedError(Exception ex) {
+        systemLogService.error(LogReason.UNHANDLED_EXCEPTION, GlobalExceptionHandler.class, "Unhandled exception", ex);
+        return new ErrorDTO(messageResolver.getMessage("error.internal"));
+    }
+
+    private ResponseEntity<ErrorDTO> buildError(HttpStatusCode status, String message) {
         return ResponseEntity.status(status)
-                .body(new ErrorResponse(message));
+                .body(new ErrorDTO(message));
     }
 
     @ExceptionHandler(ClientAbortException.class)
     public void handleClientAbort(ClientAbortException ex){
         log.debug("Client aborted the request: {}", ex.getMessage());
     }
+
 
 }

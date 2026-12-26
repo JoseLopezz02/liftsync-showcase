@@ -2,14 +2,15 @@ package com.liftsync.util;
 
 import com.liftsync.config.i18n.MessageResolver;
 import com.liftsync.exception.ConflictException;
+import com.liftsync.model.log.LogReason;
+import com.liftsync.service.log.SystemLogService;
 import jakarta.persistence.EntityManager;
-import jakarta.persistence.LockModeType;
 import jakarta.persistence.OptimisticLockException;
 import org.springframework.stereotype.Component;
 
 /**
  * Helper class for concurrency control on aggregate roots whose children were modified.
- * It bumps the @Version of the root and flushes so concurrent writers are detected,
+ * It flushes the dirtied root so concurrent writers are detected by its @Version,
  * translating a lock failure into a ConflictException with a localized message.
  */
 @Component
@@ -17,23 +18,14 @@ public class EntityVersionLockHelper {
 
     private final EntityManager entityManager;
     private final MessageResolver messageResolver;
+    private final SystemLogService systemLogService;
 
-    public EntityVersionLockHelper(EntityManager entityManager, MessageResolver messageResolver) {
+    public EntityVersionLockHelper(EntityManager entityManager,
+                                   MessageResolver messageResolver,
+                                   SystemLogService systemLogService) {
         this.entityManager = entityManager;
         this.messageResolver = messageResolver;
-    }
-
-    /**
-     * Forces a @Version increment on the given managed entity and flushes the change,
-     * even when the entity itself was not dirtied (only its children were).
-     */
-    public void forceIncrementVersion(Object entity, String conflictMessageKey) {
-        try {
-            entityManager.lock(entity, LockModeType.PESSIMISTIC_FORCE_INCREMENT);
-            entityManager.flush();
-        } catch (OptimisticLockException e) {
-            throw new ConflictException(messageResolver.getMessage(conflictMessageKey));
-        }
+        this.systemLogService = systemLogService;
     }
 
     /**
@@ -44,6 +36,12 @@ public class EntityVersionLockHelper {
         try {
             entityManager.flush();
         } catch (OptimisticLockException e) {
+
+            systemLogService.error(
+                    LogReason.ENTITY_VERSION_LOCK,
+                    EntityVersionLockHelper.class,
+                    "Failed to flush changes, indicating a version conflict: {}", e.getMessage()
+            );
             throw new ConflictException(messageResolver.getMessage(conflictMessageKey));
         }
     }

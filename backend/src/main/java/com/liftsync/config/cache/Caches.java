@@ -12,13 +12,13 @@ import java.util.Map;
 import com.liftsync.dto.response.athlete.AthletePersonalInfoDTO;
 import com.liftsync.dto.response.block.BlockTemplatePreviewDTO;
 import com.liftsync.dto.response.block.ModalPreviewBlockDTO;
-import com.liftsync.dto.response.coach.CoachProfileDTO;
-import com.liftsync.dto.response.metrics.AthleteMetricsResp;
+import com.liftsync.dto.response.coach.CoachDirectoryDTO;
+import com.liftsync.dto.response.metrics.AthleteMetricDTO;
 import com.liftsync.dto.response.questionnaires.QuestionnaireTemplateDTO;
 import com.liftsync.dto.response.user.UserDTO;
 import com.liftsync.dto.response.webrating.WebRatingDTO;
-import com.liftsync.model.block.ExerciseCatalog;
-import com.liftsync.model.nutrition.FoodItem;
+import com.liftsync.dto.response.block.ExerciseCatalogDTO;
+import com.liftsync.dto.response.nutrition.FoodItemDTO;
 
 
 public final class Caches {
@@ -38,7 +38,6 @@ public final class Caches {
     public static final String HIGH_INTENSITY_TECHNIQUES = "highIntensityTechniques";
     public static final String COACH_PUBLIC_ID_BY_ATHLETE_ID = "coachPublicIdByAthleteId";
     public static final String ALL_EXERCISES = "allExercises";
-    public static final String ALL_FOOD_ITEMS = "allFoodItems";
     public static final String FOOD_ITEM_BY_NAME = "foodItemByName";
     public static final String QUESTIONNAIRE_LIBRARY_COACH = "questionnaireLibraryCoach";
     public static final String BLOCK_LIBRARY = "blockLibrary";
@@ -51,9 +50,9 @@ public final class Caches {
         register(CacheSpec.of(USER_DTO_BY_PUBLIC_ID, UserDTO.class));
         register(CacheSpec.of(USER_DTO_BY_ID, UserDTO.class));
         register(CacheSpec.of(ATHLETE_PERSONAL_INFO_DTO, AthletePersonalInfoDTO.class));
-        register(CacheSpec.of(ATHLETE_METRICS, AthleteMetricsResp.class));
+        register(CacheSpec.of(ATHLETE_METRICS, AthleteMetricDTO.class));
         register(CacheSpec.of(BLOCK_MODAL_PREVIEW, ModalPreviewBlockDTO.class));
-        register(CacheSpec.ofList(ALL_COACHES_INFO, CoachProfileDTO.class));
+        register(CacheSpec.ofList(ALL_COACHES_INFO, CoachDirectoryDTO.class));
         register(CacheSpec.ofList(SEARCH_PENDING_COACHES, UserDTO.class));
         register(CacheSpec.ofList(HIGHEST_WEB_RATINGS, WebRatingDTO.class));
         register(CacheSpec.ofList(QUESTIONNAIRE_LIBRARY_COACH, QuestionnaireTemplateDTO.class));
@@ -64,9 +63,8 @@ public final class Caches {
         register(CacheSpec.of(COACH_PUBLIC_ID_BY_ATHLETE_ID, String.class));
 
         // ENTITY caches — consider migrating to DTOs
-        register(CacheSpec.ofList(ALL_EXERCISES, ExerciseCatalog.class));
-        register(CacheSpec.ofList(ALL_FOOD_ITEMS, FoodItem.class));
-        register(CacheSpec.ofList(FOOD_ITEM_BY_NAME, FoodItem.class));
+        register(CacheSpec.ofList(ALL_EXERCISES, ExerciseCatalogDTO.class));
+        register(CacheSpec.ofList(FOOD_ITEM_BY_NAME, FoodItemDTO.class));
 
         verifyEveryNameHasASpec();
     }

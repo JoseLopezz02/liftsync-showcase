@@ -16,4 +16,9 @@ public abstract class FullAudited extends CreationAudited {
     public Instant getLastModification() {
         return lastModification;
     }
+
+    // @UpdateTimestamp only stamps a dirty row, and a change that reached only the children leaves it clean.
+    public void touch() {
+        lastModification = Instant.now();
+    }
 }

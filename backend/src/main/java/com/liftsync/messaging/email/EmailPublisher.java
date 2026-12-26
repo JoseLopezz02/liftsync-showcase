@@ -10,6 +10,8 @@ import org.springframework.stereotype.Component;
 import com.liftsync.config.rabbitmq.properties.EmailMessagingProperties;
 import com.liftsync.config.i18n.MessageResolver;
 import com.liftsync.exception.ServiceUnavailableException;
+import com.liftsync.model.log.LogReason;
+import com.liftsync.service.log.SystemLogService;
 
 @Component
 public class EmailPublisher {
@@ -20,17 +22,21 @@ public class EmailPublisher {
     private final MessageResolver messageResolver;
     private final EmailMessagingProperties emailMessagingProperties;
     private final TransactionManager transactionManager;
+    private final SystemLogService systemLogService;
+
 
     public EmailPublisher(
             RabbitTemplate rabbitTemplate,
             MessageResolver messageResolver,
             EmailMessagingProperties emailMessagingProperties,
-            TransactionManager transactionManager
+            TransactionManager transactionManager,
+            SystemLogService systemLogService
     ) {
         this.rabbitTemplate = rabbitTemplate;
         this.messageResolver = messageResolver;
         this.emailMessagingProperties = emailMessagingProperties;
         this.transactionManager = transactionManager;
+        this.systemLogService = systemLogService;
     }
 
     public void publish(EmailMessage emailMessage) {
@@ -56,12 +62,15 @@ public class EmailPublisher {
                 failureReason
         );
 
-        logger.warn(
-                "Retrying email message type={} to={} attempt={}/{}",
+        systemLogService.warn(
+                LogReason.QUEUE_EMAIL,
+                EmailPublisher.class,
+                "Retrying email message type={} to={} attempt={}/{} reason={}",
                 emailMessage.type(),
                 emailMessage.to(),
                 retryCount,
-                emailMessagingProperties.maxRetries()
+                emailMessagingProperties.maxRetries(),
+                failureReason
         );
     }
 
@@ -74,7 +83,14 @@ public class EmailPublisher {
                 failureReason
         );
 
-        logger.error("Dead-lettered email message type={} to={} reason={}", emailMessage.type(), emailMessage.to(), failureReason);
+        systemLogService.error(
+                LogReason.QUEUE_EMAIL,
+                EmailPublisher.class,
+                "Dead-lettered email message type={} to={} reason={}",
+                emailMessage.type(),
+                emailMessage.to(),
+                failureReason
+        );
     }
 
     private void publish(
@@ -107,6 +123,20 @@ public class EmailPublisher {
             );
 
         } catch (AmqpException ex) {
+
+            // The broker is unreachable, so the retry/DLQ path is unavailable too -
+            // this row is the only record that the email was lost.
+            systemLogService.error(
+                    LogReason.QUEUE_EMAIL,
+                    EmailPublisher.class,
+                    "Email queue unreachable exchange={} routingKey={} type={} to={}",
+                    exchange,
+                    routingKey,
+                    emailMessage.type(),
+                    emailMessage.to(),
+                    ex
+            );
+
             String message = messageResolver.getMessage("error.email.queue");
             throw new ServiceUnavailableException(message, ex);
         }

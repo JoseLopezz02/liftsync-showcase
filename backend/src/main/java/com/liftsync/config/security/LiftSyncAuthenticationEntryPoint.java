@@ -1,6 +1,7 @@
 package com.liftsync.config.security;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import org.jspecify.annotations.NonNull;
+import tools.jackson.databind.ObjectMapper;
 import com.liftsync.config.i18n.MessageResolver;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -25,9 +26,9 @@ public class LiftSyncAuthenticationEntryPoint implements AuthenticationEntryPoin
     }
 
     @Override
-    public void commence(HttpServletRequest request,
+    public void commence(@NonNull HttpServletRequest request,
                          HttpServletResponse response,
-                         AuthenticationException authException) throws IOException {
+                         @NonNull AuthenticationException authException) throws IOException {
 
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);

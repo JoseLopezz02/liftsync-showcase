@@ -1,8 +1,10 @@
 package com.liftsync.util.debug;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
+
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.liftsync.exception.DebugException;
 
 import java.lang.reflect.Field;
@@ -11,13 +13,14 @@ import java.util.Map;
 
 public final class Debug {
 
-    /**
-     * Response header the frontend watches for to render the debug dump overlay.
+    /*
+      * This is tje response header that the frontend needs to receive to perform the dump configuration on frontend
      */
     public static final String DUMP_HEADER = "X-Debug-Dump";
 
+
     private static final ObjectMapper MAPPER =
-            new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
+            JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
 
     /**
      * Whether dump-and-die is allowed to run. Wired by {@code DebugConfigurer} from
@@ -79,7 +82,7 @@ public final class Debug {
         // Try Jackson first
         try {
             return MAPPER.writeValueAsString(obj);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             // Fall back to reflection-based dump
             return reflectionDump(obj);
         }
@@ -113,7 +116,7 @@ public final class Debug {
                         // For nested objects, try to get a simple representation
                         try {
                             sb.append(MAPPER.writeValueAsString(value).replace("\n", "\n  "));
-                        } catch (JsonProcessingException ex) {
+                        } catch (JacksonException ex) {
                             sb.append(value.getClass().getSimpleName()).append("@").append(Integer.toHexString(value.hashCode()));
                         }
                     }

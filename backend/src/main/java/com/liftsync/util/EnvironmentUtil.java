@@ -16,7 +16,7 @@ public class EnvironmentUtil {
     private String frontendUrl;
 
     public boolean isProduction() {
-        return appDomain != null && appDomain.contains("https://liftsync.es");
+        return appDomain != null && appDomain.contains("https://liftsync.es"); // your prod domain
     }
 
     public boolean isDevelopment() {

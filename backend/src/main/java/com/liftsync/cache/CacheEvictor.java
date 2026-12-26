@@ -7,6 +7,10 @@ import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Component;
 
 import com.liftsync.config.cache.Caches;
+import com.liftsync.config.i18n.InternationalizationConfig;
+import com.liftsync.model.user.MetricsWindow;
+
+import java.util.Locale;
 
 @Component
 public class CacheEvictor {
@@ -14,6 +18,7 @@ public class CacheEvictor {
     private static final String ALL_SPECIALIZATIONS_KEY = "allSpecializations";
     private static final String ALL_COACHES_INFO_KEY = "allCoachesInfo";
     private static final String HIGHEST_RATINGS_KEY = "highestRatings";
+    private static final String PENDING_COACHES_KEY = "pendingCoaches";
 
     private final CacheManager cacheManager;
     private final TransactionManager transactionManager;
@@ -60,11 +65,19 @@ public class CacheEvictor {
         });
     }
 
+    public void evictAllCoachesInfoAfterCommit() {
+        transactionManager.runAfterCommit(this::evictAllCoachesInfo);
+    }
+
+    public void evictPendingCoachesAfterCommit() {
+        transactionManager.runAfterCommit(this::evictPendingCoaches);
+    }
+
     public void evictHighestWebRatingsAfterCommit() {
         transactionManager.runAfterCommit(this::evictHighestWebRatings);
     }
 
-    public void evictBlockModalPreviewByTemplateIdAfterCommit(Long templateId) {
+    public void evictBlockModalPreviewByTemplateIdAfterCommit(String templateId) {
         transactionManager.runAfterCommit(() -> evictBlockModalPreviewByTemplateId(templateId));
     }
 
@@ -115,6 +128,10 @@ public class CacheEvictor {
         evict(Caches.ALL_COACHES_INFO, ALL_COACHES_INFO_KEY);
     }
 
+    public void evictPendingCoaches() {
+        evict(Caches.SEARCH_PENDING_COACHES, PENDING_COACHES_KEY);
+    }
+
     public void evictBlockLibraryByCoachId(Long coachId) {
         evict(Caches.BLOCK_LIBRARY, coachId);
     }
@@ -123,12 +140,16 @@ public class CacheEvictor {
         evict(Caches.HIGHEST_WEB_RATINGS, HIGHEST_RATINGS_KEY);
     }
 
-    public void evictBlockModalPreviewByTemplateId(Long templateId) {
-        evict(Caches.BLOCK_MODAL_PREVIEW, templateId);
+    public void evictBlockModalPreviewByTemplateId(String templateId) {
+        for (Locale locale : InternationalizationConfig.SUPPORTED_LOCALES) {
+            evict(Caches.BLOCK_MODAL_PREVIEW, CacheKeyUtils.appendLocaleToKey(templateId, locale));
+        }
     }
 
     public void evictAthleteMetricsByAthleteAndCoach(Long athleteId, Long coachId) {
-        evict(Caches.ATHLETE_METRICS, CacheKeyUtils.athleteMetrics(athleteId, coachId));
+        for (MetricsWindow window : MetricsWindow.values()) {
+            evict(Caches.ATHLETE_METRICS, CacheKeyUtils.athleteMetrics(athleteId, coachId, window));
+        }
     }
 
     public void evictCoachPublicIdByAthleteId(Long athleteId) {
