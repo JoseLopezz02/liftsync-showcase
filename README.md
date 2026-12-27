@@ -22,11 +22,11 @@ If you only have a few minutes, read one of these:
 | December 2026 | |
 |---|---|
 | REST endpoints | 184 |
-| Tests | 690, and all of them run before every backend deploy |
+| Tests | 704, and all of them run before every backend deploy |
 | Response time | Half of the 170 measured endpoints answer in 7 ms or less, on a development machine and without counting the network |
 | Database | 40 entities and 56 Flyway migrations |
 | Work outside the request | 3 RabbitMQ flows: email, push notifications and video |
-| Code | About 37,000 lines of Java, plus 14,600 of tests |
+| Code | About 37,000 lines of Java, plus 14,900 of tests |
 
 ## Architecture
 
@@ -93,7 +93,7 @@ The first three are choices for a private beta, and I know what each one costs. 
 | [`deploy/`](deploy/Dockerfile), [`.github/`](.github/workflows) | The Docker image and the workflows |
 | [`docs/`](docs) | The explanations |
 
-It is an extract, so it doesn't build on its own. The business services, the repositories and the domain model are private. The docs quote a few lines from them and say so. The code is the original except for lower-case package names and a few unused imports I removed. The React entry point and the translation files in `frontend/` are older examples from the first version of this showcase.
+It is an extract, so it doesn't build on its own. The business services, the repositories and the domain model are private. The docs quote a few lines from them and say so. The code is the original except for lower-case package names and a few unused imports I removed.
 
 ## About me
 

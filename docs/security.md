@@ -61,7 +61,7 @@ Apple is the different one. It has no fixed client secret: the backend signs a s
 
 ## Codes sent by email
 
-A code lasts 15 minutes, is stored hashed with BCrypt, and locks after repeated wrong attempts.
+A code lasts 15 minutes and is stored hashed with BCrypt. The third wrong guess blocks the codes of that email for 10 minutes, and a new code doesn't restart the count while the last one is still valid.
 
 ## Rate limiting
 

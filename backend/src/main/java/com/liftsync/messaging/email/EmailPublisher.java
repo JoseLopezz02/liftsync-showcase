@@ -50,7 +50,8 @@ public class EmailPublisher {
                 )
         );
 
-        logger.info("Queued email message type={} to={}", emailMessage.type(), emailMessage.to());
+        // No recipient here: the privacy policy says the logs hold an address only when an email fails.
+        logger.info("Queued email message type={}", emailMessage.type());
     }
 
     public void publishToRetry(EmailMessage emailMessage, int retryCount, String failureReason) {

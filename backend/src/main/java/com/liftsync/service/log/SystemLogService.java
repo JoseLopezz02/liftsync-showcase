@@ -8,8 +8,6 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.helpers.FormattingTuple;
 import org.slf4j.helpers.MessageFormatter;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -28,6 +26,9 @@ import java.io.StringWriter;
  *
  * Persisting is best effort. If the store itself fails the caller never finds
  * out - a logging call must not be the thing that breaks a request.
+ *
+ * Only {@link SystemLogWriter} opens a transaction. One here too would take a second
+ * connection for every line, and would throw at the caller when none is available.
  */
 @Service
 public class SystemLogService {
@@ -50,13 +51,11 @@ public class SystemLogService {
         this.systemLogWriter = systemLogWriter;
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void warn(LogReason reason, Class<?> source, String messagePattern, Object... args) {
         record(LogLevel.WARN, reason, source, messagePattern, args);
     }
 
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void error(LogReason reason, Class<?> source, String messagePattern, Object... args) {
         record(LogLevel.ERROR, reason, source, messagePattern, args);
     }

@@ -1,15 +1,15 @@
 # Tests and measured performance
 
-The backend has 690 tests. The deploy runs all of them, with a real MySQL, before it builds the application. If one fails, nothing is deployed.
+The backend has 704 tests. The deploy runs all of them, with a real MySQL, before it builds the application. If one fails, nothing is deployed.
 
 | Kind | Tests | What it checks |
 |---|---:|---|
-| Unit tests with JUnit 6 and Mockito | 357 | Business rules, refresh tokens, email codes, push delivery, cache eviction, scheduled jobs |
+| Unit tests with JUnit 6 and Mockito | 371 | Business rules, refresh tokens, email codes, push delivery, cache eviction, scheduled jobs |
 | Controller tests with `@WebMvcTest` | 126 | Paths, status codes, validation and JSON |
 | Full application with MySQL | 37 | Food search, diets and food logs, on a schema that Flyway builds from the migrations. One of them checks that the application starts |
 | Endpoint timing | 170 | Response time, one test for each endpoint |
 
-In the last full run, on 18 December 2026, all of them passed and none was skipped.
+In the last full run, on 27 December 2026, all of them passed and none was skipped.
 
 ## A time limit for 170 endpoints
 
@@ -42,7 +42,7 @@ The API has 184 endpoints. Seven are excluded on purpose: three wait for Google 
 
 ## What the report shows
 
-All 170 endpoints are within their objective, on a development machine. Half of them answer in 7 ms or less, and 147 in under 50 ms. Some examples:
+In the report of 18 December 2026, all 170 endpoints are within their objective, on a development machine. Half of them answer in 7 ms or less, and 147 in under 50 ms. Some examples:
 
 | Endpoint | Median | SQL statements |
 |---|---:|---:|
@@ -53,7 +53,7 @@ All 170 endpoints are within their objective, on a development machine. Half of 
 | `PUT /api/coaches/athletes/{athleteId}/diets/{dietId}` | 116.0 ms | 473 |
 | `POST /api/pdfs/diets/{dietId}` | 346.6 ms | 50 |
 
-The last column is the useful one. The warm-up call runs with the [query tracer](api-conventions.md#finding-repeated-queries), so the report shows the statements behind each time. Saving a diet is fast enough today, but it writes its foods one by one, and the coach's athlete list loads each athlete separately. Those are the next ones to improve, and the report will show the difference.
+The last column is the useful one, because the times depend on the machine. On 27 December, with the computer busy, they were about 2.5 times higher: nine endpoints went over their objective and none over its limit. The number of statements was the same in all 170. The warm-up call runs with the [query tracer](api-conventions.md#finding-repeated-queries), so the report shows the statements behind each time. Saving a diet is fast enough today, but it writes its foods one by one, and the coach's athlete list loads each athlete separately. Those are the next ones to improve, and the report will show the difference.
 
 ## What it doesn't measure
 

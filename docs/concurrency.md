@@ -53,12 +53,6 @@ The code checks how many rows changed. One means it won. Zero means it lost: the
 
 Clearing a cache, publishing a message or deleting a file in S3 can't be rolled back. They run [after the commit](messaging.md#publish-after-the-commit), so a transaction that fails doesn't publish or delete anything. There are two exceptions. Deleting an account [removes its files first](scheduling.md#files-before-rows), on purpose. Small images that go through the API, such as avatars, are uploaded before the commit, so a failed save can leave a file behind.
 
-## Limits
-
-- The whole block is the unit of conflict. If the coach and the athlete change different days of the same block at the same moment, the second save gets a 409. The alternative is a version per day, which means more state in both apps. I expect conflicts to be rare enough that one version is simpler. After a 409 the mobile app reads the new version and sends the changed sets again. The coach's editor does the same, but only if nothing it would overwrite has changed.
-- The athlete's web page sends every logged value of the block on each save. After a conflict, or when the tab is shown again, it reads only the new version number, so a tab left open can overwrite sets logged later from the phone. The mobile app sends only the sets that changed.
-- A new endpoint that forgets the version compiles, works and loses updates silently. Nothing catches that automatically, so it has to be checked by hand.
-
 ## Code
 
 [`VersionValidationHelper`](../backend/src/main/java/com/liftsync/util/VersionValidationHelper.java) · [`EntityVersionLockHelper`](../backend/src/main/java/com/liftsync/util/EntityVersionLockHelper.java) · [`FullAudited`](../backend/src/main/java/com/liftsync/model/audit/FullAudited.java) · [`TransactionManager`](../backend/src/main/java/com/liftsync/config/TransactionManager.java) · [`dto/request/common`](../backend/src/main/java/com/liftsync/dto/request/common)

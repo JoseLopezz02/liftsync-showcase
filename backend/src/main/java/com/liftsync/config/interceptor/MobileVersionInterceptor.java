@@ -55,7 +55,7 @@ public class MobileVersionInterceptor implements HandlerInterceptor {
 
         for(int i = 0; i < length ; i++) {
 
-            int clientPart = i < clientParts.length ? Integer.parseInt(clientParts[i]) : 0;
+            int clientPart = i < clientParts.length ? numberOrZero(clientParts[i]) : 0;
             int minPart = i < minParts.length ? Integer.parseInt(minParts[i]) : 0;
 
             if(clientPart < minPart) {
@@ -68,5 +68,13 @@ public class MobileVersionInterceptor implements HandlerInterceptor {
         return 0;
     }
 
+    // Any caller can write this header, so a part that isn't a number counts as 0 instead of failing the request.
+    private static int numberOrZero(String part) {
+        try {
+            return Integer.parseInt(part);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
 
 }

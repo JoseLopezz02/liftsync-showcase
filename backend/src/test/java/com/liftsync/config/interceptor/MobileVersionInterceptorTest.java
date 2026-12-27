@@ -2,6 +2,8 @@ package com.liftsync.config.interceptor;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
@@ -44,5 +46,20 @@ class MobileVersionInterceptorTest {
         assertThatThrownBy(() -> preHandle("ios", "1.9.9"))
                 .isInstanceOf(UpgradeRequiredException.class);
         assertThat(preHandle("android", "2.0.0")).isTrue();
+    }
+
+    @ParameterizedTest
+    @DisplayName("A version that isn't a number is treated as an old one instead of failing the request")
+    @ValueSource(strings = {"abc", " ", ".", "1..0", "99999999999", "-1"})
+    void malformedVersion_isRejectedAsOutdated(String version) {
+        assertThatThrownBy(() -> preHandle("ios", version))
+                .isInstanceOf(UpgradeRequiredException.class);
+    }
+
+    @Test
+    @DisplayName("A suffix after the numbers doesn't lock out a supported version")
+    void versionWithSuffix_isComparedByItsNumbers() {
+        assertThat(preHandle("ios", "2.0.0-beta")).isTrue();
+        assertThat(preHandle("ios", "2.1.x")).isTrue();
     }
 }
